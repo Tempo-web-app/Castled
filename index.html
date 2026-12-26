@@ -48,7 +48,7 @@ const bots=[
 ].map((x,i)=>({id:i+1,name:x[0],elo:x[1],icon:x[2],tier:x[3],skill:x[4],depth:x[5]}));
 let selected=7,color="random",human="w",chess=null,engine=null,engineOk=false,pendingBot=false,thinking=false,flipped=false,chosen=null,targets=[],last=null,undoStack=[],animateNextRender=false;
 let coachEngine=null,coachReady=false,coachPending=false,coachBusy=false,coachEnabled=true,coachFen="",coachSuggestion="",coachSuggestionFen="";
-let coachMode="recommend",coachPositionScore=null,coachCurrentScore=null,coachPlayedSan="",coachHintLevel=0,coachCurrentBest="";
+let coachMode="recommend",coachPositionScore=null,coachCurrentScore=null,coachPlayedSan="",coachPlayedAlternative="",coachHintLevel=0,coachCurrentBest="";
 const $=id=>document.getElementById(id);
 function toast(t){$("toast").textContent=t;$("toast").classList.add("show");setTimeout(()=>$("toast").classList.remove("show"),1900)}
 function renderBots(filter="all"){let list=bots.filter(b=>filter==="all"||b.tier===filter);$("bots").innerHTML=list.map(b=>'<button class="bot '+(b.id===selected?'selected':'')+'" data-id="'+b.id+'"><div class="bot-head"><div class="avatar">'+b.icon+'</div><span class="rank">BOT '+String(b.id).padStart(2,"0")+'</span></div><h3>'+b.name+'</h3><div class="meta"><span>'+b.tier[0].toUpperCase()+b.tier.slice(1)+'</span><span class="elo">'+b.elo+' ELO</span></div>'+(b.id===selected?'<span class="tag">SELECTED</span>':'')+'</button>').join("");document.querySelectorAll(".bot").forEach(el=>el.onclick=()=>{selected=+el.dataset.id;renderBots(document.querySelector(".filter.active").dataset.filter);updateChosen()});$("count").textContent=list.length+' OPPONENTS / ALL AVAILABLE'}
@@ -101,7 +101,7 @@ function initCoachEngine(){
      const quality=loss===null?"Move reviewed":loss>=250?"Blunder":loss>=120?"Mistake":loss>=60?"Inaccuracy":"Good move";
      const detail=loss===null?"I checked the resulting position. Keep developing your pieces and watch for forcing replies.":loss>=120?"Your move gave up a significant amount of evaluation. Compare it with the stronger alternative.":loss>=60?"There was a more accurate continuation. Look at the engine's alternative and identify what it improves.":"Your move keeps the position close to the engine's preferred evaluation.";
      $("coachEval").textContent="Eval: "+scoreLabel(after);
-     setCoachCard(quality,detail+" "+(coachPlayedSan?"You played "+coachPlayedSan+".":""),"Move review · Stockfish depth 10",coachCurrentBest);
+     setCoachCard(quality,detail+" "+(coachPlayedSan?"You played "+coachPlayedSan+". ":"")+(coachPlayedAlternative?"The engine preferred "+coachPlayedAlternative+" in the original position.":""),"Move review · Stockfish depth 10");
      coachPositionScore=after;
     }else if(coachMode==="recommend"&&coachEnabled&&chess&&fen&&chess.fen()===fen&&chess.turn()===human&&u&&u!=="(none)"){
      const probe=new Chess(fen),m=probe.move({from:u.slice(0,2),to:u.slice(2,4),promotion:u[4]||"q"});
@@ -136,8 +136,9 @@ function requestCoachAnalysis(){
 
 function reviewHumanMove(move){
  if(!coachEnabled||!coachEngine||!coachReady||!chess||chess.game_over())return;
- coachMode="review";coachFen=chess.fen();coachPlayedSan=move;coachCurrentScore=null;coachCurrentBest="";
- coachSuggestion="";coachSuggestionFen="";coachBusy=true;coachPending=false;
+ coachMode="review";coachFen=chess.fen();coachPlayedSan=move;coachPlayedAlternative="";
+ if(coachSuggestion&&coachSuggestionFen){const oldPosition=new Chess(coachSuggestionFen),alt=oldPosition.move({from:coachSuggestion.slice(0,2),to:coachSuggestion.slice(2,4),promotion:coachSuggestion[4]||"q"});if(alt)coachPlayedAlternative=alt.san;}
+ coachCurrentScore=null;coachCurrentBest="";coachSuggestion="";coachSuggestionFen="";coachBusy=true;coachPending=false;
  setCoachCard("Reviewing your move","Checking how your move changed the position and whether it missed a stronger continuation.","Move review · analysing");
  coachEngine.postMessage("position fen "+coachFen);coachEngine.postMessage("go depth 10");
 }
