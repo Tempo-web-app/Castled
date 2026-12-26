@@ -96,13 +96,20 @@ function renderBoard(){
   node.className="piece "+p.color;node.textContent=glyph(p);
  });
  if(animate&&movingPiece&&sourcePieceRect){
-  const dest=board.querySelector('.sq[data-sq="'+last.to+'"]'),rect=dest.getBoundingClientRect();
-  const dx=sourcePieceRect.left-rect.left,dy=sourcePieceRect.top-rect.top;
-  movingPiece.style.transition="none";movingPiece.style.transform="translate("+dx+"px,"+dy+"px)";
-  requestAnimationFrame(()=>requestAnimationFrame(()=>{
+  // Measure the piece in its actual destination position, not the square's
+  // top-left corner. This keeps the glyph centred and aligned throughout.
+  movingPiece.style.transition="none";
+  movingPiece.style.transform="none";
+  const destinationRect=movingPiece.getBoundingClientRect();
+  const dx=sourcePieceRect.left-destinationRect.left;
+  const dy=sourcePieceRect.top-destinationRect.top;
+  movingPiece.style.transform="translate("+dx+"px,"+dy+"px)";
+  // Commit the starting offset before animating to the destination.
+  void movingPiece.offsetWidth;
+  requestAnimationFrame(()=>{
    movingPiece.style.transition="transform 680ms cubic-bezier(.18,.72,.22,1)";
    movingPiece.style.transform="translate(0,0)";
-  }));
+  });
   setTimeout(()=>{movingPiece.style.transition="";movingPiece.style.transform=""},730);
  }
  updateStatus()
