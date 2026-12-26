@@ -50,7 +50,52 @@ function initEngine(){if(engine)return;try{let blob=new Blob(["importScripts('ht
 function scheduleBotMove(){const delay=300+Math.floor(Math.random()*901);setTimeout(botMove,delay)}
 function startGame(){let b=bots[selected-1];playSound("start");human=color==="random"?(Math.random()<.5?"w":"b"):color;chess=new Chess();undoStack=[];last=null;chosen=null;targets=[];thinking=false;flipped=human==="b";$("oppname").textContent='Bot '+b.id+' · '+b.name;$("opprating").textContent=b.elo+' ELO · STOCKFISH';$("youcolor").textContent=human==="w"?"WHITE":"BLACK";$("engineDesc").textContent='Skill '+b.skill+'/20 · Search depth '+b.depth+' · Approx. '+b.elo+' Elo';$("lobby").classList.remove("active");$("game").classList.add("active");initEngine();renderBoard();renderMoves();if(human==="b")scheduleBotMove()}
 function glyph(p){return ({wk:"♔",wq:"♕",wr:"♖",wb:"♗",wn:"♘",wp:"♙",bk:"♚",bq:"♛",br:"♜",bb:"♝",bn:"♞",bp:"♟"})[p.color+p.type]}
-function renderBoard(){const animate=!!animateNextRender&&!!last;animateNextRender=false;const source=animate?$("board").querySelector('.sq[data-sq="'+last.from+'"]'):null;const sourceRect=source?source.getBoundingClientRect():null;let files=flipped?["h","g","f","e","d","c","b","a"]:["a","b","c","d","e","f","g","h"],ranks=flipped?[1,2,3,4,5,6,7,8]:[8,7,6,5,4,3,2,1],out="";ranks.forEach((r,ri)=>files.forEach((f,fi)=>{let sq=f+r,p=chess.get(sq),legal=targets.find(m=>m.to===sq),isLast=last&&(last.from===sq||last.to===sq);out+='<div class="sq '+((ri+fi)%2===0?'light':'dark')+(chosen===sq?' sel':'')+(legal?' legal':'')+(legal&&p?' capture':'')+(isLast?' last':'')+'" data-sq="'+sq+'">'+(p?'<span class="piece '+p.color+'">'+glyph(p)+'</span>':'')+(fi===0?'<span class="coord rankc">'+r+'</span>':'')+(ri===7?'<span class="coord file">'+f+'</span>':'')+'</div>'}));$("board").innerHTML=out;document.querySelectorAll(".sq").forEach(x=>x.onclick=()=>onSquare(x.dataset.sq));if(animate&&sourceRect){const dest=$("board").querySelector('.sq[data-sq="'+last.to+'"]'),piece=dest&&dest.querySelector(".piece");if(piece){const rect=dest.getBoundingClientRect(),dx=sourceRect.left-rect.left,dy=sourceRect.top-rect.top;piece.style.transition="none";piece.style.transform="translate("+dx+"px,"+dy+"px)";requestAnimationFrame(()=>{piece.style.transition="transform 520ms cubic-bezier(.2,.75,.25,1)";piece.style.transform="translate(0,0)"});setTimeout(()=>{piece.style.transition="";piece.style.transform=""},560)}}updateStatus()}
+function renderBoard(){
+ const board=$("board"),animate=!!animateNextRender&&!!last&&appearance.motion;
+ animateNextRender=false;
+ const files=flipped?["h","g","f","e","d","c","b","a"]:["a","b","c","d","e","f","g","h"];
+ const ranks=flipped?[1,2,3,4,5,6,7,8]:[8,7,6,5,4,3,2,1];
+ // Build the 64 squares once. Future renders update the existing cells in place.
+ if(board.children.length!==64){
+  board.innerHTML="";
+  ranks.forEach((r,ri)=>files.forEach((file,fi)=>{
+   const cell=document.createElement("div"),fileNo=file.charCodeAt(0)-96;
+   cell.className="sq "+(((r+fileNo)%2===1)?"light":"dark");cell.dataset.sq=file+r;
+   if(fi===0){const rank=document.createElement("span");rank.className="coord rankc";rank.textContent=r;cell.appendChild(rank)}
+   if(ri===7){const coord=document.createElement("span");coord.className="coord file";coord.textContent=file;cell.appendChild(coord)}
+   board.appendChild(cell);
+  }));
+  board.addEventListener("click",e=>{const cell=e.target.closest(".sq");if(cell&&board.contains(cell))onSquare(cell.dataset.sq)});
+ }
+ const sourceCell=animate?board.querySelector('.sq[data-sq="'+last.from+'"]'):null;
+ const movingPiece=sourceCell?sourceCell.querySelector(".piece"):null;
+ const sourcePieceRect=movingPiece?movingPiece.getBoundingClientRect():null;
+ Array.from(board.children).forEach(cell=>{
+  const sq=cell.dataset.sq,p=chess.get(sq),legal=targets.find(m=>m.to===sq),isLast=last&&(last.from===sq||last.to===sq);
+  cell.classList.toggle("sel",chosen===sq);
+  cell.classList.toggle("legal",!!legal);
+  cell.classList.toggle("capture",!!(legal&&p));
+  cell.classList.toggle("last",!!isLast);
+  let node=cell.querySelector(".piece");
+  if(!p){if(node)node.remove();return}
+  if(animate&&sq===last.to&&movingPiece){
+   if(node&&node!==movingPiece)node.remove();
+   node=movingPiece;cell.appendChild(node);
+  }else if(!node){node=document.createElement("span");cell.appendChild(node)}
+  node.className="piece "+p.color;node.textContent=glyph(p);
+ });
+ if(animate&&movingPiece&&sourcePieceRect){
+  const dest=board.querySelector('.sq[data-sq="'+last.to+'"]'),rect=dest.getBoundingClientRect();
+  const dx=sourcePieceRect.left-rect.left,dy=sourcePieceRect.top-rect.top;
+  movingPiece.style.transition="none";movingPiece.style.transform="translate("+dx+"px,"+dy+"px)";
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{
+   movingPiece.style.transition="transform 680ms cubic-bezier(.18,.72,.22,1)";
+   movingPiece.style.transform="translate(0,0)";
+  }));
+  setTimeout(()=>{movingPiece.style.transition="";movingPiece.style.transform=""},730);
+ }
+ updateStatus()
+}
 function onSquare(sq){if(thinking||chess.game_over())return;let p=chess.get(sq);if(chosen&&targets.some(m=>m.to===sq)){makeMove(chosen,sq);return}if(p&&p.color===human){chosen=sq;targets=chess.moves({square:sq,verbose:true});renderBoard();return}chosen=null;targets=[];renderBoard()}
 function makeMove(from,to){let promotion="q";if(chess.get(from).type==="p"&&(to.endsWith("8")||to.endsWith("1"))){promotion=(prompt("Promote to: q, r, b, or n","q")||"q").toLowerCase();if(!["q","r","b","n"].includes(promotion))promotion="q"}let m=chess.move({from:from,to:to,promotion:promotion});if(!m)return;playSound(m.captured?"capture":(chess.in_check()?"check":"move"));undoStack.push(m);last={from:from,to:to};animateNextRender=true;chosen=null;targets=[];renderBoard();renderMoves();if(!chess.game_over())scheduleBotMove()}
 function botMove(){if(!chess||chess.game_over()||thinking)return;if(!engine)initEngine();if(!engineOk){pendingBot=true;thinking=true;updateStatus();$("engineState").textContent="Waiting for Stockfish…";return}let b=bots[selected-1];thinking=true;updateStatus();engine.postMessage("setoption name Skill Level value "+b.skill);engine.postMessage("position fen "+chess.fen());engine.postMessage("go depth "+b.depth)}
