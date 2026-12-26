@@ -70,6 +70,7 @@ function renderBoard(){
  const sourceCell=animate?board.querySelector('.sq[data-sq="'+last.from+'"]'):null;
  const movingPiece=sourceCell?sourceCell.querySelector(".piece"):null;
  const sourcePieceRect=movingPiece?movingPiece.getBoundingClientRect():null;
+ if(movingPiece)sourceCell.removeChild(movingPiece);
  Array.from(board.children).forEach(cell=>{
   const sq=cell.dataset.sq,p=chess.get(sq),legal=targets.find(m=>m.to===sq),isLast=last&&(last.from===sq||last.to===sq);
   cell.classList.toggle("sel",chosen===sq);
