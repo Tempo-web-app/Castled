@@ -66,6 +66,16 @@ function renderBoard(){
    board.appendChild(cell);
   }));
   board.addEventListener("click",e=>{const cell=e.target.closest(".sq");if(cell&&board.contains(cell))onSquare(cell.dataset.sq)});
+  board.dataset.orientation=flipped?"black":"white";
+ }else if(board.dataset.orientation!==(flipped?"black":"white")){
+  ranks.forEach((r,ri)=>files.forEach((file,fi)=>{
+   const cell=board.querySelector('.sq[data-sq="'+file+r+'"]');
+   cell.querySelectorAll(".coord").forEach(c=>c.remove());
+   if(fi===0){const rank=document.createElement("span");rank.className="coord rankc";rank.textContent=r;cell.appendChild(rank)}
+   if(ri===7){const coord=document.createElement("span");coord.className="coord file";coord.textContent=file;cell.appendChild(coord)}
+   board.appendChild(cell);
+  }));
+  board.dataset.orientation=flipped?"black":"white";
  }
  const sourceCell=animate?board.querySelector('.sq[data-sq="'+last.from+'"]'):null;
  const movingPiece=sourceCell?sourceCell.querySelector(".piece"):null;
